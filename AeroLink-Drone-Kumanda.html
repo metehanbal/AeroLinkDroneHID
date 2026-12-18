@@ -1,0 +1,2201 @@
+<!doctype html>
+<html lang="tr"><head>
+    <script type="module" src="/@vite/client"></script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AeroLink Mode 2 Drone Kumandası</title>
+    <meta name="description" content="Mobil yatay (landscape) ekranlar için çift dokunmatik joystick (Mode 2), canlı telemetri ve WebSocket uyumlu JSON veri çıkışına sahip karanlık temalı drone kumandası arayüzü.">
+    <meta property="og:title" content="AeroLink Mode 2 Drone Kumandası">
+    <meta property="og:description" content="Mobil yatay (landscape) ekranlar için çift dokunmatik joystick (Mode 2), canlı telemetri ve WebSocket uyumlu JSON veri çıkışına sahip karanlık temalı drone kumandası arayüzü.">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#0A0D12">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AeroLink RC">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+    <style>
+      :root {
+        --bg-canvas: #0a0d12;
+        --bg-surface: #121721;
+        --bg-elevated: #181f2c;
+        --bg-gimbal: #0d1119;
+        --border-subtle: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.16);
+        --text-primary: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --text-muted: #64748b;
+        --accent-amber: #f59e0b;
+        --accent-amber-soft: rgba(245, 158, 11, 0.16);
+        --accent-cyan: #06b6d4;
+        --accent-cyan-soft: rgba(6, 182, 212, 0.16);
+        --accent-red: #ef4444;
+        --accent-red-soft: rgba(239, 68, 68, 0.18);
+        --accent-emerald: #10b981;
+        --accent-emerald-soft: rgba(16, 185, 129, 0.16);
+        --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --radius-panel: 14px;
+        --radius-btn: 10px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-ui);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Ana Kumanda Kabuğu */
+      .controller-shell {
+        width: 100%;
+        height: 100%;
+        max-width: 1320px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(8px, 1.8dvh, 16px);
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(12px, env(safe-area-inset-right))
+          max(8px, env(safe-area-inset-bottom))
+          max(12px, env(safe-area-inset-left));
+        touch-action: none;
+      }
+
+      /* Üst Canlı Telemetri Paneli */
+      .telemetry-bar {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1px;
+        background: var(--border-subtle);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-panel);
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+
+      .telemetry-cell {
+        background: var(--bg-surface);
+        padding: clamp(6px, 1.4dvh, 12px) clamp(10px, 1.6vw, 18px);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: clamp(4px, 0.9dvh, 7px);
+        min-width: 0;
+      }
+
+      .telemetry-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .telemetry-label {
+        font-size: clamp(11px, 1.4vw, 12.5px);
+        font-weight: 600;
+        color: var(--text-secondary);
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .telemetry-value {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(14px, 2.1vw, 20px);
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+
+      .telemetry-value .unit {
+        font-size: 0.72em;
+        font-weight: 500;
+        color: var(--text-muted);
+        margin-left: 2px;
+      }
+
+      .telemetry-value.is-amber {
+        color: var(--accent-amber);
+      }
+
+      .telemetry-value.is-cyan {
+        color: var(--accent-cyan);
+      }
+
+      /* Telemetri Çubuk Göstergeleri */
+      .meter-track {
+        position: relative;
+        width: 100%;
+        height: 6px;
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+
+      .meter-track.bidirectional::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: rgba(255, 255, 255, 0.28);
+        transform: translateX(-0.5px);
+        z-index: 2;
+      }
+
+      .meter-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-radius: 3px;
+        will-change: transform;
+      }
+
+      .meter-fill.throttle {
+        left: 0;
+        width: 100%;
+        background: var(--accent-amber);
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+
+      .meter-fill.bipolar {
+        left: 50%;
+        width: 50%;
+        background: var(--accent-cyan);
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+
+      /* Ana Kokpit Izgarası: Sol Joystick | Orta Panel | Sağ Joystick */
+      .flight-deck {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(204px, 310px) minmax(0, 1fr);
+        align-items: center;
+        gap: clamp(8px, 2vw, 24px);
+      }
+
+      /* Joystick Bölgesi */
+      .gimbal-zone {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(6px, 1.2dvh, 12px);
+        height: 100%;
+        min-height: 0;
+        touch-action: none;
+      }
+
+      .gimbal-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: clamp(11px, 1.3vw, 13px);
+        font-weight: 600;
+        color: var(--text-secondary);
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+
+      .gimbal-title-row .sep {
+        color: var(--text-muted);
+      }
+
+      .gimbal-housing {
+        --gimbal-size: clamp(160px, min(58dvh, 30vw), 296px);
+        position: relative;
+        width: var(--gimbal-size);
+        height: var(--gimbal-size);
+        border-radius: 50%;
+        background:
+          radial-gradient(circle at 50% 42%, #151c28 0%, var(--bg-gimbal) 72%, #080b10 100%);
+        border: 1px solid var(--border-strong);
+        box-shadow:
+          inset 0 2px 14px rgba(0, 0, 0, 0.72),
+          inset 0 0 0 6px rgba(255, 255, 255, 0.02);
+        touch-action: none;
+        cursor: crosshair;
+        flex-shrink: 0;
+      }
+
+      .gimbal-housing.is-active {
+        border-color: rgba(6, 182, 212, 0.55);
+      }
+
+      .gimbal-housing.is-throttle.is-active {
+        border-color: rgba(245, 158, 11, 0.55);
+      }
+
+      /* Gimbal İçi SVG Kılavuz & Ölçek */
+      .gimbal-reticle {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      .gimbal-axis-tag {
+        position: absolute;
+        font-family: var(--font-mono);
+        font-size: clamp(9px, 1.05vw, 11px);
+        font-weight: 600;
+        color: var(--text-muted);
+        pointer-events: none;
+        line-height: 1;
+      }
+
+      .gimbal-axis-tag.top {
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      .gimbal-axis-tag.bottom {
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      .gimbal-axis-tag.left {
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+      }
+
+      .gimbal-axis-tag.right {
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+      }
+
+      /* Dinamik Vektör Çizgisi */
+      .gimbal-vector {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      /* Başparmak Çubuğu (Thumb Knob) */
+      .gimbal-knob {
+        --knob-size: clamp(56px, min(17dvh, 9.5vw), 86px);
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: var(--knob-size);
+        height: var(--knob-size);
+        margin-left: calc(var(--knob-size) / -2);
+        margin-top: calc(var(--knob-size) / -2);
+        border-radius: 50%;
+        background:
+          radial-gradient(circle at 38% 32%, #334155 0%, #1e293b 52%, #0f172a 100%);
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        box-shadow:
+          0 8px 18px rgba(0, 0, 0, 0.65),
+          inset 0 1px 2px rgba(255, 255, 255, 0.25);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        will-change: transform;
+        transition: border-color 140ms ease, box-shadow 140ms ease;
+      }
+
+      .gimbal-knob::before {
+        content: '';
+        width: 62%;
+        height: 62%;
+        border-radius: 50%;
+        border: 1px dashed rgba(255, 255, 255, 0.2);
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, transparent 70%);
+      }
+
+      .gimbal-knob::after {
+        content: '';
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent-cyan);
+        opacity: 0.85;
+      }
+
+      .gimbal-housing.is-throttle .gimbal-knob::after {
+        background: var(--accent-amber);
+      }
+
+      .gimbal-housing.is-active .gimbal-knob {
+        border-color: var(--accent-cyan);
+        box-shadow:
+          0 10px 24px rgba(0, 0, 0, 0.72),
+          0 0 0 3px var(--accent-cyan-soft);
+      }
+
+      .gimbal-housing.is-throttle.is-active .gimbal-knob {
+        border-color: var(--accent-amber);
+        box-shadow:
+          0 10px 24px rgba(0, 0, 0, 0.72),
+          0 0 0 3px var(--accent-amber-soft);
+      }
+
+      /* Orta Kontrol Konsolu */
+      .center-console {
+        height: 100%;
+        max-height: 460px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: clamp(6px, 1.4dvh, 14px);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-panel);
+        padding: clamp(8px, 1.6dvh, 16px);
+        min-width: 0;
+      }
+
+      /* Uçuş Durumu + Yapay Ufuk Göstergesi */
+      .attitude-panel {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-bottom: clamp(6px, 1.2dvh, 10px);
+        border-bottom: 1px solid var(--border-subtle);
+        min-width: 0;
+      }
+
+      .horizon-wrap {
+        width: clamp(44px, 10dvh, 62px);
+        height: clamp(44px, 10dvh, 62px);
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+        background: #090d14;
+        overflow: hidden;
+        flex-shrink: 0;
+        position: relative;
+      }
+
+      .horizon-svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .flight-meta {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .flight-state-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: clamp(12px, 1.45vw, 14px);
+        font-weight: 700;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .flight-state-line.is-armed {
+        color: var(--accent-red);
+      }
+
+      .flight-state-line.is-airborne {
+        color: var(--accent-emerald);
+      }
+
+      .flight-state-line.is-rth {
+        color: var(--accent-amber);
+      }
+
+      .flight-notice {
+        font-size: clamp(10.5px, 1.2vw, 12px);
+        color: var(--text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .flight-notice.is-warn {
+        color: var(--accent-amber);
+        font-weight: 600;
+      }
+
+      /* Bluetooth HID Bağlantı Butonu */
+      .bt-hid-btn {
+        appearance: none;
+        flex-shrink: 0;
+        min-height: 36px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-family: var(--font-ui);
+        font-size: 11px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+      }
+
+      .bt-hid-btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        color: var(--accent-cyan);
+      }
+
+      .bt-hid-btn.is-connected {
+        background: var(--accent-emerald-soft);
+        border-color: var(--accent-emerald);
+        color: #a7f3d0;
+      }
+
+      .bt-hid-btn.is-connected svg {
+        color: var(--accent-emerald);
+      }
+
+      .bt-hid-btn:focus-visible {
+        outline: 2px solid var(--accent-cyan);
+        outline-offset: 2px;
+      }
+
+      /* Web Önizleme: Canlı Bluetooth HID Rapor İnceleyici Modalı */
+      .hid-modal-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: rgba(6, 9, 14, 0.84);
+        padding: 16px;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .hid-modal-backdrop.is-open {
+        display: flex;
+      }
+
+      .hid-modal {
+        width: min(560px, 100%);
+        max-height: 92dvh;
+        overflow-y: auto;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-panel);
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        touch-action: pan-y;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
+      .hid-modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .hid-modal-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .hid-close-btn {
+        appearance: none;
+        min-height: 36px;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-family: var(--font-ui);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .hid-packet-box {
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .hid-packet-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      .hid-hex-line {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--accent-cyan);
+        letter-spacing: 0.06em;
+      }
+
+      .hid-axes-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .hid-axis-item {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding: 6px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .hid-axis-name {
+        font-size: 10.5px;
+        color: var(--text-muted);
+      }
+
+      .hid-axis-val {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .hid-guide {
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: var(--text-secondary);
+      }
+
+      .hid-guide code {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--accent-amber);
+      }
+
+      .hid-actions-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .hid-action-btn {
+        appearance: none;
+        text-decoration: none;
+        min-height: 44px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-family: var(--font-ui);
+        font-size: 12.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        cursor: pointer;
+        text-align: center;
+        transition: background-color 140ms ease, border-color 140ms ease;
+      }
+
+      .hid-action-btn.is-primary {
+        background: var(--accent-cyan);
+        border-color: var(--accent-cyan);
+        color: #06131a;
+      }
+
+      .hid-action-btn.is-amber {
+        background: var(--accent-amber-soft);
+        border-color: var(--accent-amber);
+        color: #fde68a;
+      }
+
+      .hid-action-btn.full-span {
+        grid-column: 1 / -1;
+      }
+
+      .hid-action-btn[hidden] {
+        display: none;
+      }
+
+      .ios-install-note {
+        display: none;
+        background: rgba(6, 182, 212, 0.1);
+        border: 1px solid rgba(6, 182, 212, 0.35);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--text-primary);
+      }
+
+      .ios-install-note.is-visible {
+        display: block;
+      }
+
+      .offline-banner {
+        display: none;
+        position: fixed;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 55;
+        background: var(--bg-elevated);
+        border: 1px solid var(--accent-amber);
+        color: #fde68a;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+        pointer-events: none;
+      }
+
+      .offline-banner.is-visible {
+        display: block;
+      }
+
+      /* 2x2 Kontrol Butonları */
+      .control-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(6px, 1.2dvh, 10px);
+      }
+
+      .ctrl-btn {
+        appearance: none;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        border-radius: var(--radius-btn);
+        min-height: 44px;
+        height: clamp(44px, 11.5dvh, 60px);
+        padding: 6px 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-family: var(--font-ui);
+        font-size: clamp(11px, 1.3vw, 12.5px);
+        font-weight: 600;
+        line-height: 1.1;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          transform 100ms cubic-bezier(0.16, 1, 0.3, 1),
+          background-color 150ms ease,
+          border-color 150ms ease,
+          color 150ms ease;
+      }
+
+      .ctrl-btn svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+
+      .ctrl-btn span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+
+      .ctrl-btn:active {
+        transform: scale(0.96);
+      }
+
+      .ctrl-btn:focus-visible {
+        outline: 2px solid var(--accent-cyan);
+        outline-offset: 2px;
+      }
+
+      /* ARM / DISARM Özel Durumları */
+      .ctrl-btn.btn-arm {
+        border-color: rgba(239, 68, 68, 0.4);
+      }
+
+      .ctrl-btn.btn-arm.is-armed {
+        background: var(--accent-red);
+        border-color: var(--accent-red);
+        color: #ffffff;
+      }
+
+      /* Kalkış / İniş Aktif */
+      .ctrl-btn.btn-flight.is-active {
+        background: var(--accent-emerald-soft);
+        border-color: var(--accent-emerald);
+        color: #a7f3d0;
+      }
+
+      /* RTH Aktif */
+      .ctrl-btn.btn-rth.is-active {
+        background: var(--accent-amber-soft);
+        border-color: var(--accent-amber);
+        color: #fde68a;
+      }
+
+      /* Hassasiyet (Expo/Rate) Sürgüsü */
+      .sensitivity-box {
+        padding-top: clamp(6px, 1.2dvh, 10px);
+        border-top: 1px solid var(--border-subtle);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .sensitivity-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .sensitivity-label {
+        font-size: clamp(11px, 1.25vw, 12px);
+        font-weight: 600;
+        color: var(--text-secondary);
+        white-space: nowrap;
+      }
+
+      .sensitivity-val {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(11.5px, 1.3vw, 13px);
+        font-weight: 700;
+        color: var(--accent-cyan);
+        white-space: nowrap;
+      }
+
+      .slider-wrap {
+        position: relative;
+        height: 36px;
+        display: flex;
+        align-items: center;
+      }
+
+      input[type='range'].rate-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: linear-gradient(
+          to right,
+          var(--accent-cyan) 0%,
+          var(--accent-cyan) var(--slider-pct, 75%),
+          rgba(255, 255, 255, 0.12) var(--slider-pct, 75%),
+          rgba(255, 255, 255, 0.12) 100%
+        );
+        outline: none;
+        cursor: pointer;
+        touch-action: pan-x;
+      }
+
+      input[type='range'].rate-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #f8fafc;
+        border: 2px solid var(--accent-cyan);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+        cursor: grab;
+      }
+
+      input[type='range'].rate-slider::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #f8fafc;
+        border: 2px solid var(--accent-cyan);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+        cursor: grab;
+      }
+
+      input[type='range'].rate-slider:focus-visible {
+        outline: 2px solid var(--accent-cyan);
+        outline-offset: 6px;
+      }
+
+      .slider-scale {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-muted);
+      }
+
+      /* Yatay Mod Önerisi (Yalnızca Dar Dikey Telefon Ekranlarında) */
+      .portrait-hint {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: rgba(10, 13, 18, 0.94);
+        padding: 24px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 14px;
+      }
+
+      .portrait-hint.is-dismissed {
+        display: none !important;
+      }
+
+      .portrait-hint svg {
+        width: 48px;
+        height: 48px;
+        color: var(--accent-cyan);
+      }
+
+      .portrait-hint h2 {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .portrait-hint p {
+        max-width: 290px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--text-secondary);
+      }
+
+      .portrait-dismiss-btn {
+        margin-top: 6px;
+        min-height: 44px;
+        padding: 10px 20px;
+        border-radius: var(--radius-btn);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-family: var(--font-ui);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      @media (orientation: portrait) and (max-width: 640px) {
+        .portrait-hint:not(.is-dismissed) {
+          display: flex;
+        }
+        .flight-deck {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-rows: auto 1fr;
+          gap: 10px;
+        }
+        .center-console {
+          grid-column: 1 / -1;
+          grid-row: 1;
+          height: auto;
+        }
+        .gimbal-housing {
+          --gimbal-size: clamp(148px, 42vw, 190px);
+        }
+      }
+
+      /* Çok Kısa Yatay Mobil Ekranlar (örn. 360px - 390px yükseklik) */
+      @media (max-height: 420px) and (orientation: landscape) {
+        .controller-shell {
+          gap: 6px;
+        }
+        .telemetry-cell {
+          padding: 5px 10px;
+          gap: 3px;
+        }
+        .telemetry-value {
+          font-size: 14px;
+        }
+        .gimbal-title-row {
+          font-size: 10.5px;
+        }
+        .gimbal-housing {
+          --gimbal-size: clamp(152px, 56dvh, 218px);
+        }
+        .center-console {
+          padding: 8px 10px;
+          gap: 6px;
+        }
+        .attitude-panel {
+          padding-bottom: 5px;
+        }
+        .horizon-wrap {
+          width: 40px;
+          height: 40px;
+        }
+        .ctrl-btn {
+          height: 44px;
+          flex-direction: row;
+          gap: 5px;
+          padding: 4px 6px;
+          font-size: 11px;
+        }
+        .sensitivity-box {
+          padding-top: 5px;
+          gap: 3px;
+        }
+        .slider-wrap {
+          height: 28px;
+        }
+        .slider-scale {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .ctrl-btn,
+        .gimbal-knob {
+          transition: none;
+        }
+      }
+    </style>
+  <link rel="manifest" href="/manifest.webmanifest"><script src="/_aistudio-iframe.js?v=b4dec409"></script><script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@2.0.4/dist/html2canvas-pro.min.js" integrity="sha384-o5pmYZiuPzDOMe4kzsNTJgIO+GR+a8k+9HFsHv+7q8aIhwuzT0fp0/T/L32ogwFE" crossorigin="anonymous"></script><style>.aistudio-hover-highlight { box-shadow: inset 0 0 0 0.5px white, inset 0 0 0 1.5px rgba(128,128,128,0.6) !important; }.aistudio-active-highlight { outline: 2px solid #87a9ff !important; outline-offset: -2px !important; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.3), inset 0 0 0 0.5px rgba(0,0,0,0.3) !important; }.aistudio-generating-blur { filter: blur(5px) grayscale(100%) brightness(28%) !important; transition: filter 0.3s ease; }#aistudio-focus-mode-tag { position: absolute; display: none; align-items: center; gap: 4px; background: #87a9ff; border-radius: 12px; z-index: 10000; padding: 8px; color: #32302c; font-family: Inter, sans-serif; font-size: 14px; font-style: normal; font-weight: 500; line-height: 21px; pointer-events: none; }#aistudio-hover-mode-tag { position: absolute; display: none; align-items: center; gap: 4px; background: rgba(128,128,128,0.6); border-radius: 12px; z-index: 10000; padding: 8px; color: white; font-family: Inter, sans-serif; font-size: 14px; font-style: normal; font-weight: 500; line-height: 21px; pointer-events: none; }.aistudio-img-icon { display: none; vertical-align: middle; pointer-events: auto; cursor: pointer; }.aistudio-img-icon.visible { display: inline-flex; }#aistudio-focus-mode-tag .aistudio-img-icon { position: relative; width: 26px; height: 26px; background: #32302c; border-radius: 6px; margin: -4px -4px -4px 0; }#aistudio-focus-mode-tag .aistudio-img-icon::before { content: ""; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; background-color: white; -webkit-mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); mask-size: contain; mask-repeat: no-repeat; }#aistudio-hover-mode-tag .aistudio-img-icon { position: relative; width: 18px; height: 18px; margin-left: 4px; }#aistudio-hover-mode-tag .aistudio-img-icon::before { content: ""; position: absolute; top: 0; left: 0; width: 18px; height: 18px; background-color: white; -webkit-mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; mask-image: url("https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/edit_fix_auto/default/24px.svg"); mask-size: contain; mask-repeat: no-repeat; }#aistudio-focus-mode-tag .aistudio-img-icon:hover, #aistudio-hover-mode-tag .aistudio-img-icon:hover { background: #424242 !important; }#aistudio-focus-mode-tag .aistudio-img-icon:active, #aistudio-hover-mode-tag .aistudio-img-icon:active { background: #393f51 !important; }</style><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
+  <body>
+    <main class="controller-shell" aria-label="Mode 2 Drone Kumandası">
+      <!-- 1. Üst Canlı Telemetri Paneli -->
+      <section class="telemetry-bar" aria-label="Canlı Telemetri Değerleri">
+        <div class="telemetry-cell">
+          <div class="telemetry-head">
+            <span class="telemetry-label">Throttle (Gaz)</span>
+            <span class="telemetry-value is-amber" id="val-throttle">99<span class="unit">%</span></span>
+          </div>
+          <div class="meter-track" aria-hidden="true">
+            <div class="meter-fill throttle" id="bar-throttle" style="transform: scaleX(0.9939);"></div>
+          </div>
+        </div>
+
+        <div class="telemetry-cell">
+          <div class="telemetry-head">
+            <span class="telemetry-label">Yaw (Dönüş)</span>
+            <span class="telemetry-value is-cyan" id="val-yaw">0<span class="unit">°</span></span>
+          </div>
+          <div class="meter-track bidirectional" aria-hidden="true">
+            <div class="meter-fill bipolar" id="bar-yaw" style="transform-origin: left center; transform: scaleX(0);"></div>
+          </div>
+        </div>
+
+        <div class="telemetry-cell">
+          <div class="telemetry-head">
+            <span class="telemetry-label">Pitch (İleri/Geri)</span>
+            <span class="telemetry-value is-cyan" id="val-pitch">0<span class="unit">%</span></span>
+          </div>
+          <div class="meter-track bidirectional" aria-hidden="true">
+            <div class="meter-fill bipolar" id="bar-pitch" style="transform-origin: left center; transform: scaleX(0);"></div>
+          </div>
+        </div>
+
+        <div class="telemetry-cell">
+          <div class="telemetry-head">
+            <span class="telemetry-label">Roll (Yatış)</span>
+            <span class="telemetry-value is-cyan" id="val-roll">0<span class="unit">%</span></span>
+          </div>
+          <div class="meter-track bidirectional" aria-hidden="true">
+            <div class="meter-fill bipolar" id="bar-roll" style="transform-origin: left center; transform: scaleX(0);"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Ana Uçuş Güvertesi -->
+      <section class="flight-deck">
+        <!-- Sol Joystick: Throttle (Sabit Kalır) + Yaw (Merkeze Döner) -->
+        <div class="gimbal-zone">
+          <div class="gimbal-title-row">
+            <span>Sol Çubuk</span>
+            <span class="sep">·</span>
+            <span>Gaz / Dönüş</span>
+          </div>
+          <div class="gimbal-housing is-throttle" id="gimbal-left" role="application" aria-label="Sol Joystick: Gaz yukarı aşağı sabit kalır, Dönüş sağa sola merkeze döner">
+            <svg class="gimbal-reticle" viewBox="0 0 200 200" aria-hidden="true">
+              <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"></circle>
+              <circle cx="100" cy="100" r="54" fill="none" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3 4" stroke-width="1"></circle>
+              <line x1="100" y1="24" x2="100" y2="176" stroke="rgba(245,158,11,0.22)" stroke-width="1"></line>
+              <line x1="24" y1="100" x2="176" y2="100" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
+              <!-- Gaz Yüzde Kademeleri -->
+              <line x1="94" y1="44" x2="106" y2="44" stroke="rgba(245,158,11,0.35)" stroke-width="1"></line>
+              <line x1="91" y1="100" x2="109" y2="100" stroke="rgba(245,158,11,0.5)" stroke-width="1.2"></line>
+              <line x1="94" y1="156" x2="106" y2="156" stroke="rgba(245,158,11,0.35)" stroke-width="1"></line>
+            </svg>
+            <svg class="gimbal-vector" viewBox="0 0 200 200" aria-hidden="true">
+              <line id="vec-throttle-bar" x1="100" y1="172" x2="100" y2="28.9" stroke="rgba(245,158,11,0.45)" stroke-width="3" stroke-linecap="round"></line>
+              <line id="vec-left" x1="100" y1="28.9" x2="100.0" y2="28.9" stroke="rgba(6,182,212,0.65)" stroke-width="2" stroke-linecap="round"></line>
+            </svg>
+            <span class="gimbal-axis-tag top">100</span>
+            <span class="gimbal-axis-tag bottom">0</span>
+            <span class="gimbal-axis-tag left">SOL</span>
+            <span class="gimbal-axis-tag right">SAĞ</span>
+            <div class="gimbal-knob" id="knob-left" style="transform: translate3d(0px, -46.1px, 0px);"></div>
+          </div>
+        </div>
+
+        <!-- Orta Kontrol Paneli -->
+        <aside class="center-console" aria-label="Uçuş Kontrolleri">
+          <div class="attitude-panel">
+            <div class="horizon-wrap" aria-hidden="true">
+              <svg class="horizon-svg" viewBox="0 0 100 100">
+                <g id="horizon-group" transform="translate(50 50) rotate(0.0) translate(0 0.0)">
+                  <rect x="-120" y="-120" width="240" height="120" fill="#13253b"></rect>
+                  <rect x="-120" y="0" width="240" height="120" fill="#231c16"></rect>
+                  <line x1="-120" y1="0" x2="120" y2="0" stroke="#06b6d4" stroke-width="2"></line>
+                  <line x1="-18" y1="-16" x2="18" y2="-16" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"></line>
+                  <line x1="-18" y1="16" x2="18" y2="16" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"></line>
+                </g>
+                <!-- Sabit Gövde Nişangâhı -->
+                <path d="M28 50 H42 L46 54 L50 50 L54 54 L58 50 H72" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </div>
+            <div class="flight-meta">
+              <div class="flight-state-line" id="flight-state-label">Motorlar Kapalı</div>
+              <div class="flight-notice" id="flight-notice">Mode 2 · Hazır</div>
+            </div>
+            <button type="button" class="bt-hid-btn" id="btn-bt-hid" title="Bluetooth HID Gamepad Bağlantısı">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m7 7 10 10-5 5V2l5 5L7 17"></path>
+              </svg>
+              <span id="btn-bt-hid-text">BT HID</span>
+            </button>
+          </div>
+
+          <!-- 4 Ana Komut Butonu -->
+          <div class="control-grid">
+            <button type="button" class="ctrl-btn btn-arm" id="btn-arm" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2v10"></path>
+                <path d="M18.4 6.6a9 9 0 1 1-12.77.04"></path>
+              </svg>
+              <span id="btn-arm-text">ARM</span>
+            </button>
+
+            <button type="button" class="ctrl-btn btn-flight" id="btn-takeoff" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 19V5"></path>
+                <path d="m5 12 7-7 7 7"></path>
+              </svg>
+              <span id="btn-takeoff-text">Kalkış</span>
+            </button>
+
+            <button type="button" class="ctrl-btn btn-rth" id="btn-rth" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 10 9-7 9 7"></path>
+                <path d="M9 21V12h6v9"></path>
+              </svg>
+              <span>RTH</span>
+            </button>
+
+            <button type="button" class="ctrl-btn" id="btn-reset">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+              </svg>
+              <span>Sıfırla</span>
+            </button>
+          </div>
+
+          <!-- Hassasiyet (Expo / Rate) Sürgüsü -->
+          <div class="sensitivity-box">
+            <div class="sensitivity-head">
+              <label class="sensitivity-label" for="sensitivity-slider">Hassasiyet (Expo/Rate)</label>
+              <span class="sensitivity-val" id="val-sensitivity">80%</span>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" id="sensitivity-slider" class="rate-slider" min="20" max="100" step="5" value="80" aria-label="Hassasiyet Expo ve Rate Ayarı" style="--slider-pct: 75%;">
+            </div>
+            <div class="slider-scale" aria-hidden="true">
+              <span>20% Hassas</span>
+              <span>60%</span>
+              <span>100% Hızlı</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Sağ Joystick: Pitch + Roll (Her İki Eksen Merkeze Döner) -->
+        <div class="gimbal-zone">
+          <div class="gimbal-title-row">
+            <span>Sağ Çubuk</span>
+            <span class="sep">·</span>
+            <span>Pitch / Roll</span>
+          </div>
+          <div class="gimbal-housing" id="gimbal-right" role="application" aria-label="Sağ Joystick: İleri geri Pitch ve sağa sola Roll bırakıldığında merkeze döner">
+            <svg class="gimbal-reticle" viewBox="0 0 200 200" aria-hidden="true">
+              <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"></circle>
+              <circle cx="100" cy="100" r="54" fill="none" stroke="rgba(255,255,255,0.05)" stroke-dasharray="3 4" stroke-width="1"></circle>
+              <line x1="100" y1="24" x2="100" y2="176" stroke="rgba(6,182,212,0.2)" stroke-width="1"></line>
+              <line x1="24" y1="100" x2="176" y2="100" stroke="rgba(6,182,212,0.2)" stroke-width="1"></line>
+              <circle cx="100" cy="100" r="3" fill="rgba(6,182,212,0.55)"></circle>
+            </svg>
+            <svg class="gimbal-vector" viewBox="0 0 200 200" aria-hidden="true">
+              <line id="vec-right" x1="100" y1="100" x2="100.0" y2="100.0" stroke="rgba(6,182,212,0.55)" stroke-width="2" stroke-linecap="round"></line>
+            </svg>
+            <span class="gimbal-axis-tag top">İLERİ</span>
+            <span class="gimbal-axis-tag bottom">GERİ</span>
+            <span class="gimbal-axis-tag left">SOL</span>
+            <span class="gimbal-axis-tag right">SAĞ</span>
+            <div class="gimbal-knob" id="knob-right" style="transform: translate3d(0px, 0px, 0px);"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Dikey Ekran Uyarısı (Yalnızca dar dikey mobilde görünür, kapatılabilir) -->
+    <div class="portrait-hint is-dismissed" id="portrait-hint" role="dialog" aria-label="Yatay ekran önerisi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="6" width="18" height="12" rx="2"></rect>
+        <path d="M7 12h.01M17 12h.01"></path>
+      </svg>
+      <h2>Yatay Mod Önerilir</h2>
+      <p>Çift başparmakla rahat kontrol için cihazınızı yatay (landscape) konuma çevirin.</p>
+      <button type="button" class="portrait-dismiss-btn" id="btn-dismiss-portrait">Yine de Devam Et</button>
+    </div>
+
+    <!-- Web Önizleme İçin Canlı Bluetooth HID Gamepad Rapor İnceleyici -->
+    <div class="hid-modal-backdrop is-open" id="hid-modal" role="dialog" aria-modal="true" aria-label="Android Bluetooth HID Gamepad Raporu">
+      <div class="hid-modal">
+        <div class="hid-modal-head">
+          <div class="hid-modal-title">Android Bluetooth HID Gamepad Köprüsü</div>
+          <button type="button" class="hid-close-btn" id="btn-close-hid-modal">Kapat</button>
+        </div>
+
+        <div class="hid-packet-box">
+          <div class="hid-packet-label">Canlı 5-Byte HID Raporu (Report ID: 0x01 · Android / PC Gamepad)</div>
+          <div class="hid-hex-line" id="hid-hex-preview">01  00  83  00  00  00</div>
+          <div class="hid-axes-grid">
+            <div class="hid-axis-item">
+              <span class="hid-axis-name">X (Yaw)</span>
+              <span class="hid-axis-val" id="hid-axis-x">0</span>
+            </div>
+            <div class="hid-axis-item">
+              <span class="hid-axis-name">Y (Gaz)</span>
+              <span class="hid-axis-val" id="hid-axis-y">-125</span>
+            </div>
+            <div class="hid-axis-item">
+              <span class="hid-axis-name">Z (Roll)</span>
+              <span class="hid-axis-val" id="hid-axis-z">0</span>
+            </div>
+            <div class="hid-axis-item">
+              <span class="hid-axis-name">Rz (Pitch)</span>
+              <span class="hid-axis-val" id="hid-axis-rz">0</span>
+            </div>
+            <div class="hid-axis-item">
+              <span class="hid-axis-name">Butonlar</span>
+              <span class="hid-axis-val" id="hid-axis-btn">0x00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hid-actions-grid">
+          <a href="/AeroLinkDroneHID-Android.zip" download="AeroLinkDroneHID-Android.zip" class="hid-action-btn is-primary full-span" id="btn-download-android-zip">
+            Android Studio Projesini İndir (.zip)
+          </a>
+
+          <button type="button" class="hid-action-btn is-amber" id="btn-install-pwa" hidden="">
+            Telefona Kur (PWA)
+          </button>
+
+          <button type="button" class="hid-action-btn" id="btn-download-html">
+            Tek Dosya İndir (.html)
+          </button>
+        </div>
+
+        <div class="ios-install-note" id="ios-install-note">
+          <strong>iPhone / iPad Kurulumu:</strong> Safari alt çubuğundaki <strong>Paylaş</strong> simgesine dokunun ve
+          <strong>Ana Ekrana Ekle</strong> seçeneğini seçin.
+        </div>
+
+        <p class="hid-guide">
+          <strong>APK Oluşturma:</strong> İndirdiğiniz <code>AeroLinkDroneHID-Android.zip</code> dosyasını Android Studio'da açıp
+          <strong>Build &gt; Build APK</strong> diyerek veya bir GitHub deposuna yükleyip içindeki
+          <code>.github/workflows/build-apk.yml</code> ile doğrudan kurulabilir <code>app-debug.apk</code> dosyasını üretebilirsiniz.
+        </p>
+      </div>
+    </div>
+
+    <div class="offline-banner" id="offline-banner" role="status">Çevrimdışı Mod · Önbellek aktif</div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        /* =========================================================================
+           1. YAPILANDIRMA & WEBSOCKET HAZIRLIK KATMANI
+           İleride tablet/PC simülatörüne bağlanmak için WS_URL ve WS_AUTO_CONNECT
+           değerlerini güncellemeniz yeterlidir.
+        ========================================================================= */
+        const CONFIG = {
+          WS_URL: 'ws://192.168.1.100:8080/drone', // Simülatör WebSocket adresi
+          WS_AUTO_CONNECT: false,                  // Gerçek bağlantı için true yapın
+          SEND_INTERVAL_MS: 50,                    // 20 Hz (saniyede 20 paket)
+          IDLE_HEARTBEAT_MS: 1000,                 // Sabit dururken log sıklığı (ms)
+          LOG_TO_CONSOLE: true,                    // JSON çıktısını console.log'a yaz
+          SPRING_RETURN_SPEED: 0.28,               // Bırakınca merkeze dönüş hızı
+          DEADZONE: 0.02,                          // Merkez ölü bölge eşiği
+        };
+
+        /* =========================================================================
+           2. MERKEZİ KUMANDA DURUMU (STATE)
+        ========================================================================= */
+        const controllerState = {
+          // Ham çubuk eksenleri: x [-1..1], y [-1..1] (y=+1 yukarı)
+          raw: {
+            throttle: 0, // [0 .. 1]  -> Bırakıldığında sabit kalır
+            yaw: 0,      // [-1 .. 1] -> Bırakıldığında 0'a döner
+            pitch: 0,    // [-1 .. 1] -> Bırakıldığında 0'a döner
+            roll: 0,     // [-1 .. 1] -> Bırakıldığında 0'a döner
+          },
+          // Expo & Rate uygulanmış çıkış değerleri
+          output: {
+            throttle: 0, // 0.00 .. 1.00
+            yaw: 0,      // -1.00 .. +1.00
+            pitch: 0,    // -1.00 .. +1.00
+            roll: 0,     // -1.00 .. +1.00
+          },
+          armed: false,
+          airborne: false,
+          rth: false,
+          mode: 'DISARMED', // DISARMED | MANUAL | AUTO_TAKEOFF | AUTO_LAND | RTH
+          sensitivity: 0.8, // 0.20 .. 1.00 (Rate)
+          expo: 0.28,       // Kübik yumuşatma katsayısı (hassasiyete göre otomatik dengelenir)
+          pendingCommand: null,
+        };
+
+        // Otomatik kalkış/iniş yumuşak gaz animasyonu hedefi
+        let autoThrottleTarget = null;
+        let noticeTimeout = null;
+
+        /* =========================================================================
+           3. DOM REFERANSLARI
+        ========================================================================= */
+        const dom = {
+          valThrottle: document.getElementById('val-throttle'),
+          valYaw: document.getElementById('val-yaw'),
+          valPitch: document.getElementById('val-pitch'),
+          valRoll: document.getElementById('val-roll'),
+          barThrottle: document.getElementById('bar-throttle'),
+          barYaw: document.getElementById('bar-yaw'),
+          barPitch: document.getElementById('bar-pitch'),
+          barRoll: document.getElementById('bar-roll'),
+          gimbalLeft: document.getElementById('gimbal-left'),
+          gimbalRight: document.getElementById('gimbal-right'),
+          knobLeft: document.getElementById('knob-left'),
+          knobRight: document.getElementById('knob-right'),
+          vecLeft: document.getElementById('vec-left'),
+          vecThrottleBar: document.getElementById('vec-throttle-bar'),
+          vecRight: document.getElementById('vec-right'),
+          horizonGroup: document.getElementById('horizon-group'),
+          stateLabel: document.getElementById('flight-state-label'),
+          notice: document.getElementById('flight-notice'),
+          btnArm: document.getElementById('btn-arm'),
+          btnArmText: document.getElementById('btn-arm-text'),
+          btnTakeoff: document.getElementById('btn-takeoff'),
+          btnTakeoffText: document.getElementById('btn-takeoff-text'),
+          btnRth: document.getElementById('btn-rth'),
+          btnReset: document.getElementById('btn-reset'),
+          slider: document.getElementById('sensitivity-slider'),
+          valSensitivity: document.getElementById('val-sensitivity'),
+          portraitHint: document.getElementById('portrait-hint'),
+          btnDismissPortrait: document.getElementById('btn-dismiss-portrait'),
+          btnBtHid: document.getElementById('btn-bt-hid'),
+          btnBtHidText: document.getElementById('btn-bt-hid-text'),
+          hidModal: document.getElementById('hid-modal'),
+          btnCloseHidModal: document.getElementById('btn-close-hid-modal'),
+          hidHexPreview: document.getElementById('hid-hex-preview'),
+          hidAxisX: document.getElementById('hid-axis-x'),
+          hidAxisY: document.getElementById('hid-axis-y'),
+          hidAxisZ: document.getElementById('hid-axis-z'),
+          hidAxisRz: document.getElementById('hid-axis-rz'),
+          hidAxisBtn: document.getElementById('hid-axis-btn'),
+        };
+
+        // Reset butonu için kısa HID buton basma darbesi (bit 3)
+        let resetButtonPulse = false;
+        let resetPulseTimer = null;
+        let androidHidStatus = {
+          registered: false,
+          connected: false,
+          deviceName: null,
+          message: '',
+        };
+
+        /* =========================================================================
+           4. YARDIMCI FONKSİYONLAR (EXPO/RATE, TİTREŞİM, BİLDİRİM)
+        ========================================================================= */
+        const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+        function applyDeadzone(v) {
+          if (Math.abs(v) < CONFIG.DEADZONE) return 0;
+          const sign = Math.sign(v);
+          return sign * ((Math.abs(v) - CONFIG.DEADZONE) / (1 - CONFIG.DEADZONE));
+        }
+
+        function applyExpoAndRate(rawVal, rate, expo) {
+          const dz = applyDeadzone(rawVal);
+          // Kübik Expo eğrisi: merkez çevresinde yumuşak, uçlarda hızlı tepki
+          const curved = (1 - expo) * dz + expo * Math.pow(dz, 3);
+          return clamp(curved * rate, -1, 1);
+        }
+
+        function haptic(ms = 14) {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            try {
+              navigator.vibrate(ms);
+            } catch (_) {
+              /* desteklenmeyen ortamda sessiz geç */
+            }
+          }
+        }
+
+        function showNotice(message, isWarn = false, durationMs = 2400) {
+          clearTimeout(noticeTimeout);
+          dom.notice.textContent = message;
+          dom.notice.classList.toggle('is-warn', isWarn);
+          if (durationMs > 0) {
+            noticeTimeout = setTimeout(() => {
+              dom.notice.classList.remove('is-warn');
+              updateFlightStatusUI();
+            }, durationMs);
+          }
+        }
+
+        /* =========================================================================
+           5. ÇİFT MULTI-TOUCH JOYSTICK SINIFI (MODE 2)
+           Pointer Events + setPointerCapture ile her başparmak bağımsız izlenir.
+        ========================================================================= */
+        class TouchGimbal {
+          constructor({ element, knob, vectorLine, retainY, onUpdate }) {
+            this.el = element;
+            this.knob = knob;
+            this.vectorLine = vectorLine;
+            this.retainY = retainY; // Sol çubukta true (Gaz sabit kalır)
+            this.onUpdate = onUpdate;
+
+            this.pointerId = null;
+            this.active = false;
+            this.x = 0; // [-1 .. 1]
+            this.y = retainY ? -1 : 0; // [-1 .. 1], retainY=true iken -1 = %0 Gaz
+
+            this.bindEvents();
+            this.renderKnob();
+          }
+
+          getMetrics() {
+            const rect = this.el.getBoundingClientRect();
+            const knobRect = this.knob.getBoundingClientRect();
+            const maxRadius = Math.max(12, rect.width / 2 - knobRect.width / 2 - 6);
+            return {
+              cx: rect.left + rect.width / 2,
+              cy: rect.top + rect.height / 2,
+              maxRadius,
+            };
+          }
+
+          bindEvents() {
+            this.el.addEventListener('pointerdown', (e) => {
+              if (this.pointerId !== null) return;
+              e.preventDefault();
+              this.pointerId = e.pointerId;
+              this.active = true;
+              this.el.classList.add('is-active');
+              try {
+                this.el.setPointerCapture(e.pointerId);
+              } catch (_) {
+                /* iOS eski sürümler için güvenli */
+              }
+              // Kullanıcı manuel dokunduğunda otomatik gaz geçişini iptal et
+              if (this.retainY && autoThrottleTarget !== null) {
+                autoThrottleTarget = null;
+              }
+              this.updateFromClientPoint(e.clientX, e.clientY);
+            });
+
+            this.el.addEventListener('pointermove', (e) => {
+              if (e.pointerId !== this.pointerId) return;
+              e.preventDefault();
+              this.updateFromClientPoint(e.clientX, e.clientY);
+            });
+
+            const release = (e) => {
+              if (e.pointerId !== this.pointerId) return;
+              e.preventDefault();
+              if (this.el.hasPointerCapture && this.el.hasPointerCapture(e.pointerId)) {
+                try {
+                  this.el.releasePointerCapture(e.pointerId);
+                } catch (_) {}
+              }
+              this.pointerId = null;
+              this.active = false;
+              this.el.classList.remove('is-active');
+            };
+
+            this.el.addEventListener('pointerup', release);
+            this.el.addEventListener('pointercancel', release);
+            this.el.addEventListener('lostpointercapture', release);
+          }
+
+          updateFromClientPoint(clientX, clientY) {
+            const { cx, cy, maxRadius } = this.getMetrics();
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+
+            // Dairesel sınır içinde tut
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxRadius) {
+              const scale = maxRadius / dist;
+              dx *= scale;
+              dy *= scale;
+            }
+
+            this.x = clamp(dx / maxRadius, -1, 1);
+            // Ekran Y aşağı pozitif -> Uçuş Y yukarı pozitif olacak şekilde ters çevir
+            this.y = clamp(-dy / maxRadius, -1, 1);
+            this.emitAndRender();
+          }
+
+          setAxes(x, y) {
+            this.x = clamp(x, -1, 1);
+            this.y = clamp(y, -1, 1);
+            this.emitAndRender();
+          }
+
+          stepSpringReturn() {
+            if (this.active) return false;
+            let changed = false;
+
+            // X ekseni (Yaw / Roll) her iki çubukta da merkeze döner
+            if (Math.abs(this.x) > 0.003) {
+              this.x += (0 - this.x) * CONFIG.SPRING_RETURN_SPEED;
+              if (Math.abs(this.x) <= 0.003) this.x = 0;
+              changed = true;
+            }
+
+            // Y ekseni yalnızca sağ çubukta (Pitch) merkeze döner; sol çubuk (Gaz) sabit kalır
+            if (!this.retainY && Math.abs(this.y) > 0.003) {
+              this.y += (0 - this.y) * CONFIG.SPRING_RETURN_SPEED;
+              if (Math.abs(this.y) <= 0.003) this.y = 0;
+              changed = true;
+            }
+
+            if (changed) {
+              this.emitAndRender();
+            }
+            return changed;
+          }
+
+          emitAndRender() {
+            this.onUpdate(this.x, this.y);
+            this.renderKnob();
+          }
+
+          renderKnob() {
+            const { maxRadius } = this.getMetrics();
+            const px = this.x * maxRadius;
+            const py = -this.y * maxRadius;
+            this.knob.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+
+            // SVG vektör kılavuzu (0..200 viewBox)
+            const vx = 100 + this.x * 72;
+            const vy = 100 - this.y * 72;
+            if (this.retainY) {
+              dom.vecThrottleBar.setAttribute('y2', vy.toFixed(1));
+              this.vectorLine.setAttribute('x1', '100');
+              this.vectorLine.setAttribute('y1', vy.toFixed(1));
+              this.vectorLine.setAttribute('x2', vx.toFixed(1));
+              this.vectorLine.setAttribute('y2', vy.toFixed(1));
+            } else {
+              this.vectorLine.setAttribute('x2', vx.toFixed(1));
+              this.vectorLine.setAttribute('y2', vy.toFixed(1));
+            }
+          }
+        }
+
+        /* =========================================================================
+           6. JOYSTICK ÖRNEKLERİNİ OLUŞTUR (MODE 2)
+        ========================================================================= */
+        const leftGimbal = new TouchGimbal({
+          element: dom.gimbalLeft,
+          knob: dom.knobLeft,
+          vectorLine: dom.vecLeft,
+          retainY: true, // Gaz bıraktığın yerde kalır
+          onUpdate: (x, y) => {
+            // y [-1..1] -> throttle [0..1]
+            controllerState.raw.throttle = clamp((y + 1) / 2, 0, 1);
+            controllerState.raw.yaw = x;
+            if (controllerState.rth && (Math.abs(x) > 0.25)) {
+              cancelRTHByPilot();
+            }
+            recomputeOutputs();
+          },
+        });
+
+        const rightGimbal = new TouchGimbal({
+          element: dom.gimbalRight,
+          knob: dom.knobRight,
+          vectorLine: dom.vecRight,
+          retainY: false, // Pitch & Roll bırakınca merkeze döner
+          onUpdate: (x, y) => {
+            controllerState.raw.roll = x;
+            controllerState.raw.pitch = y;
+            if (controllerState.rth && (Math.abs(x) > 0.25 || Math.abs(y) > 0.25)) {
+              cancelRTHByPilot();
+            }
+            recomputeOutputs();
+          },
+        });
+
+        function cancelRTHByPilot() {
+          controllerState.rth = false;
+          controllerState.mode = controllerState.armed ? 'MANUAL' : 'DISARMED';
+          queueCommand('RTH_CANCELLED');
+          updateFlightStatusUI();
+          showNotice('Manuel müdahale · RTH kapatıldı', false, 1800);
+        }
+
+        /* =========================================================================
+           7. ÇIKIŞ HESAPLAMA VE CANLI TELEMETRİ GÜNCELLEME
+        ========================================================================= */
+        function recomputeOutputs() {
+          const rate = controllerState.sensitivity;
+          const expo = controllerState.expo;
+
+          controllerState.output.throttle = clamp(controllerState.raw.throttle, 0, 1);
+          controllerState.output.yaw = applyExpoAndRate(controllerState.raw.yaw, rate, expo);
+          controllerState.output.pitch = applyExpoAndRate(controllerState.raw.pitch, rate, expo);
+          controllerState.output.roll = applyExpoAndRate(controllerState.raw.roll, rate, expo);
+
+          renderTelemetry();
+          pushAndroidHidReport();
+        }
+
+        function setBipolarBar(el, normValue) {
+          const clamped = clamp(normValue, -1, 1);
+          el.style.transformOrigin = 'left center';
+          el.style.transform = `scaleX(${clamped.toFixed(4)})`;
+        }
+
+        function formatSigned(num) {
+          if (num > 0) return `+${num}`;
+          return `${num}`;
+        }
+
+        function renderTelemetry() {
+          const { throttle, yaw, pitch, roll } = controllerState.output;
+
+          const throttlePct = Math.round(throttle * 100);
+          const yawDeg = Math.round(yaw * 180);
+          const pitchPct = Math.round(pitch * 100);
+          const rollPct = Math.round(roll * 100);
+
+          dom.valThrottle.innerHTML = `${throttlePct}<span class="unit">%</span>`;
+          dom.valYaw.innerHTML = `${formatSigned(yawDeg)}<span class="unit">°</span>`;
+          dom.valPitch.innerHTML = `${formatSigned(pitchPct)}<span class="unit">%</span>`;
+          dom.valRoll.innerHTML = `${formatSigned(rollPct)}<span class="unit">%</span>`;
+
+          dom.barThrottle.style.transform = `scaleX(${throttle.toFixed(4)})`;
+          setBipolarBar(dom.barYaw, yaw);
+          setBipolarBar(dom.barPitch, pitch);
+          setBipolarBar(dom.barRoll, roll);
+
+          // Yapay ufuk (Roll eğimi + Pitch kayması)
+          const rollAngle = (-roll * 32).toFixed(1);
+          const pitchOffset = (pitch * 22).toFixed(1);
+          dom.horizonGroup.setAttribute(
+            'transform',
+            `translate(50 50) rotate(${rollAngle}) translate(0 ${pitchOffset})`
+          );
+        }
+
+        /* =========================================================================
+           8. KONTROL BUTONLARI & DURUM MAKİNESİ
+        ========================================================================= */
+        function queueCommand(cmd) {
+          controllerState.pendingCommand = cmd;
+          sendData(buildTelemetryPayload(), true);
+          controllerState.pendingCommand = null;
+        }
+
+        function updateFlightStatusUI() {
+          dom.btnArm.classList.toggle('is-armed', controllerState.armed);
+          dom.btnArm.setAttribute('aria-pressed', String(controllerState.armed));
+          dom.btnArmText.textContent = controllerState.armed ? 'DISARM' : 'ARM';
+
+          dom.btnTakeoff.classList.toggle('is-active', controllerState.airborne);
+          dom.btnTakeoff.setAttribute('aria-pressed', String(controllerState.airborne));
+          dom.btnTakeoffText.textContent = controllerState.airborne ? 'İniş' : 'Kalkış';
+
+          dom.btnRth.classList.toggle('is-active', controllerState.rth);
+          dom.btnRth.setAttribute('aria-pressed', String(controllerState.rth));
+
+          dom.stateLabel.className = 'flight-state-line';
+          if (controllerState.rth) {
+            dom.stateLabel.textContent = 'Eve Dönüş (RTH)';
+            dom.stateLabel.classList.add('is-rth');
+            if (!dom.notice.classList.contains('is-warn')) {
+              dom.notice.textContent = 'Başlangıç noktasına yöneliyor';
+            }
+          } else if (controllerState.armed && controllerState.airborne) {
+            dom.stateLabel.textContent = 'Uçuşta · ARMED';
+            dom.stateLabel.classList.add('is-airborne');
+            if (!dom.notice.classList.contains('is-warn')) {
+              dom.notice.textContent = 'Mode 2 · Aktif kontrol';
+            }
+          } else if (controllerState.armed) {
+            dom.stateLabel.textContent = 'Motorlar Hazır (ARM)';
+            dom.stateLabel.classList.add('is-armed');
+            if (!dom.notice.classList.contains('is-warn')) {
+              dom.notice.textContent = 'Gaz vererek kalkış yapabilirsiniz';
+            }
+          } else {
+            dom.stateLabel.textContent = 'Motorlar Kapalı';
+            if (!dom.notice.classList.contains('is-warn')) {
+              dom.notice.textContent = 'Mode 2 · Hazır';
+            }
+          }
+        }
+
+        // ARM / DISARM
+        dom.btnArm.addEventListener('click', () => {
+          haptic(20);
+          if (!controllerState.armed) {
+            // Güvenlik kontrolü: Gaz %5'in üzerindeyken ARM engellenir
+            if (controllerState.raw.throttle > 0.05) {
+              showNotice('ARM için Gaz %0 olmalıdır', true, 2600);
+              return;
+            }
+            controllerState.armed = true;
+            controllerState.mode = 'MANUAL';
+            updateFlightStatusUI();
+            queueCommand('ARM');
+            showNotice('Motorlar başlatıldı (ARM)', false, 1800);
+          } else {
+            controllerState.armed = false;
+            controllerState.airborne = false;
+            controllerState.rth = false;
+            controllerState.mode = 'DISARMED';
+            autoThrottleTarget = null;
+            leftGimbal.setAxes(0, -1); // Gazı güvenle %0'a çek
+            updateFlightStatusUI();
+            queueCommand('DISARM');
+            showNotice('Motorlar durduruldu (DISARM)', false, 1800);
+          }
+        });
+
+        // Otomatik Kalkış / İniş
+        dom.btnTakeoff.addEventListener('click', () => {
+          haptic(18);
+          if (!controllerState.airborne) {
+            controllerState.armed = true;
+            controllerState.airborne = true;
+            controllerState.rth = false;
+            controllerState.mode = 'AUTO_TAKEOFF';
+            autoThrottleTarget = 0.52; // Askıda kalış (hover) gaz seviyesi
+            rightGimbal.setAxes(0, 0);
+            updateFlightStatusUI();
+            queueCommand('AUTO_TAKEOFF');
+            showNotice('Otomatik kalkış başlatıldı', false, 2000);
+          } else {
+            controllerState.airborne = false;
+            controllerState.rth = false;
+            controllerState.mode = 'AUTO_LAND';
+            autoThrottleTarget = 0.0; // Yumuşak inişle gaz %0
+            rightGimbal.setAxes(0, 0);
+            updateFlightStatusUI();
+            queueCommand('AUTO_LAND');
+            showNotice('Otomatik iniş başlatıldı', false, 2000);
+          }
+        });
+
+        // RTH (Eve Dön)
+        dom.btnRth.addEventListener('click', () => {
+          haptic(18);
+          if (!controllerState.armed) {
+            showNotice('RTH için önce ARM yapın', true, 2200);
+            return;
+          }
+          controllerState.rth = !controllerState.rth;
+          if (controllerState.rth) {
+            controllerState.airborne = true;
+            controllerState.mode = 'RTH';
+            autoThrottleTarget = 0.5;
+            rightGimbal.setAxes(0, 0);
+            leftGimbal.setAxes(0, leftGimbal.y);
+            queueCommand('RTH_ON');
+            showNotice('Eve dönüş (RTH) etkin', false, 2000);
+          } else {
+            controllerState.mode = 'MANUAL';
+            autoThrottleTarget = null;
+            queueCommand('RTH_OFF');
+            showNotice('RTH iptal edildi', false, 1800);
+          }
+          updateFlightStatusUI();
+        });
+
+        // Merkezle / Sıfırla
+        dom.btnReset.addEventListener('click', () => {
+          haptic(14);
+          autoThrottleTarget = null;
+          controllerState.rth = false;
+          controllerState.airborne = false;
+          controllerState.mode = controllerState.armed ? 'MANUAL' : 'DISARMED';
+          resetButtonPulse = true;
+          clearTimeout(resetPulseTimer);
+          resetPulseTimer = setTimeout(() => {
+            resetButtonPulse = false;
+            pushAndroidHidReport();
+          }, 150);
+          leftGimbal.setAxes(0, -1); // Gaz %0, Yaw 0
+          rightGimbal.setAxes(0, 0); // Pitch 0, Roll 0
+          updateFlightStatusUI();
+          queueCommand('RESET');
+          showNotice('Tüm eksenler sıfırlandı', false, 1600);
+        });
+
+        // Bluetooth HID Bağlantı / İnceleyici Butonu
+        dom.btnBtHid.addEventListener('click', () => {
+          haptic(12);
+          if (window.AndroidHidBridge && typeof window.AndroidHidBridge.openBluetoothPicker === 'function') {
+            window.AndroidHidBridge.openBluetoothPicker();
+          } else {
+            updateHidInspectorUI();
+            dom.hidModal.classList.add('is-open');
+          }
+        });
+
+        dom.btnCloseHidModal.addEventListener('click', () => {
+          dom.hidModal.classList.remove('is-open');
+        });
+
+        dom.hidModal.addEventListener('click', (e) => {
+          if (e.target === dom.hidModal) {
+            dom.hidModal.classList.remove('is-open');
+          }
+        });
+
+        // Hassasiyet (Expo / Rate) Sürgüsü
+        function updateSensitivity(pctValue) {
+          const pct = clamp(Number(pctValue), 20, 100);
+          controllerState.sensitivity = Number((pct / 100).toFixed(2));
+          // Düşük hassasiyette daha yumuşak expo eğrisi, yüksekte daha keskin tepki
+          controllerState.expo = Number((0.45 - (pct - 20) * 0.003).toFixed(2));
+          dom.valSensitivity.textContent = `${pct}%`;
+          const fillPct = ((pct - 20) / 80) * 100;
+          dom.slider.style.setProperty('--slider-pct', `${fillPct}%`);
+          recomputeOutputs();
+        }
+
+        dom.slider.addEventListener('input', (e) => {
+          updateSensitivity(e.target.value);
+        });
+
+        // Dikey ekran uyarısını kapatma
+        dom.btnDismissPortrait.addEventListener('click', () => {
+          dom.portraitHint.classList.add('is-dismissed');
+        });
+
+        /* =========================================================================
+           9. MASAÜSTÜ TESTİ İÇİN KLAVYE DESTEĞİ (WASD + OK TUŞLARI + SPACE)
+        ========================================================================= */
+        const keysDown = new Set();
+        window.addEventListener('keydown', (e) => {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+            e.preventDefault();
+          }
+          if (e.code === 'Space') {
+            dom.btnReset.click();
+            return;
+          }
+          keysDown.add(e.code);
+        });
+        window.addEventListener('keyup', (e) => {
+          keysDown.delete(e.code);
+        });
+
+        function processKeyboardFrame() {
+          if (keysDown.size === 0) return;
+          if (!leftGimbal.active) {
+            let ny = leftGimbal.y;
+            let nx = leftGimbal.x;
+            if (keysDown.has('KeyW')) ny = clamp(ny + 0.03, -1, 1);
+            if (keysDown.has('KeyS')) ny = clamp(ny - 0.03, -1, 1);
+            if (keysDown.has('KeyA')) nx = -0.85;
+            else if (keysDown.has('KeyD')) nx = 0.85;
+            if (keysDown.has('KeyW') || keysDown.has('KeyS') || keysDown.has('KeyA') || keysDown.has('KeyD')) {
+              autoThrottleTarget = null;
+              leftGimbal.setAxes(nx, ny);
+            }
+          }
+          if (!rightGimbal.active) {
+            let rx = 0;
+            let ry = 0;
+            let pressed = false;
+            if (keysDown.has('ArrowUp')) { ry = 0.85; pressed = true; }
+            if (keysDown.has('ArrowDown')) { ry = -0.85; pressed = true; }
+            if (keysDown.has('ArrowLeft')) { rx = -0.85; pressed = true; }
+            if (keysDown.has('ArrowRight')) { rx = 0.85; pressed = true; }
+            if (pressed) {
+              rightGimbal.setAxes(rx, ry);
+            }
+          }
+        }
+
+        /* =========================================================================
+           10. ANİMASYON DÖNGÜSÜ (MERKEZE DÖNÜŞ & OTOMATİK GAZ)
+        ========================================================================= */
+        function animationLoop() {
+          processKeyboardFrame();
+          leftGimbal.stepSpringReturn();
+          rightGimbal.stepSpringReturn();
+
+          if (autoThrottleTarget !== null && !leftGimbal.active) {
+            const currentThrottle = controllerState.raw.throttle;
+            const delta = autoThrottleTarget - currentThrottle;
+            if (Math.abs(delta) < 0.008) {
+              const targetY = autoThrottleTarget * 2 - 1;
+              leftGimbal.setAxes(leftGimbal.x, targetY);
+              autoThrottleTarget = null;
+              if (controllerState.mode === 'AUTO_LAND') {
+                controllerState.mode = controllerState.armed ? 'MANUAL' : 'DISARMED';
+                updateFlightStatusUI();
+              }
+            } else {
+              const nextThrottle = currentThrottle + delta * 0.08;
+              leftGimbal.setAxes(leftGimbal.x, nextThrottle * 2 - 1);
+            }
+          }
+
+          requestAnimationFrame(animationLoop);
+        }
+
+        /* =========================================================================
+           11. WEBSOCKET & PERİYODİK JSON TELEMETRİ ÇIKIŞI (sendData)
+        ========================================================================= */
+        let socket = null;
+        let lastLoggedSignature = '';
+        let lastLogTime = 0;
+
+        function connectWebSocket(url = CONFIG.WS_URL) {
+          if (typeof WebSocket === 'undefined') return null;
+          try {
+            socket = new WebSocket(url);
+            socket.addEventListener('open', () => {
+              console.log('[DRONE WS] Bağlantı açıldı:', url);
+            });
+            socket.addEventListener('close', () => {
+              console.log('[DRONE WS] Bağlantı kapandı.');
+            });
+            socket.addEventListener('error', (err) => {
+              console.warn('[DRONE WS] Bağlantı hatası:', err);
+            });
+            return socket;
+          } catch (err) {
+            console.warn('[DRONE WS] Başlatılamadı:', err);
+            return null;
+          }
+        }
+
+        function buildTelemetryPayload() {
+          const { throttle, yaw, pitch, roll } = controllerState.output;
+          return {
+            timestamp: Date.now(),
+            channels: {
+              throttle: Number(throttle.toFixed(3)),
+              yaw: Number(yaw.toFixed(3)),
+              pitch: Number(pitch.toFixed(3)),
+              roll: Number(roll.toFixed(3)),
+            },
+            percent: {
+              throttle: Math.round(throttle * 100),
+              yawDeg: Math.round(yaw * 180),
+              yaw: Math.round(yaw * 100),
+              pitch: Math.round(pitch * 100),
+              roll: Math.round(roll * 100),
+            },
+            state: {
+              armed: controllerState.armed,
+              airborne: controllerState.airborne,
+              rth: controllerState.rth,
+              mode: controllerState.mode,
+              sensitivity: controllerState.sensitivity,
+              expo: controllerState.expo,
+            },
+            command: controllerState.pendingCommand,
+          };
+        }
+
+        function computeHidButtonsMask() {
+          let mask = 0;
+          if (controllerState.armed) mask |= 1 << 0;      // Button 1: ARM
+          if (controllerState.airborne) mask |= 1 << 1;   // Button 2: Kalkış / İniş
+          if (controllerState.rth) mask |= 1 << 2;        // Button 3: RTH
+          if (resetButtonPulse) mask |= 1 << 3;           // Button 4: Sıfırla darbesi
+          return mask;
+        }
+
+        function toSignedHidByte(v) {
+          return clamp(Math.round(clamp(v, -1, 1) * 127), -127, 127);
+        }
+
+        function toHexByte(signedOrUnsigned) {
+          return ((signedOrUnsigned + 256) & 0xff).toString(16).toUpperCase().padStart(2, '0');
+        }
+
+        function updateHidInspectorUI() {
+          if (!dom.hidModal.classList.contains('is-open')) return;
+          const { throttle, yaw, pitch, roll } = controllerState.output;
+          const x = toSignedHidByte(yaw);
+          const y = toSignedHidByte(1 - clamp(throttle, 0, 1) * 2);
+          const z = toSignedHidByte(roll);
+          const rz = toSignedHidByte(-pitch);
+          const btn = computeHidButtonsMask();
+
+          dom.hidHexPreview.textContent =
+            `01  ${toHexByte(x)}  ${toHexByte(y)}  ${toHexByte(z)}  ${toHexByte(rz)}  ${toHexByte(btn)}`;
+          dom.hidAxisX.textContent = formatSigned(x);
+          dom.hidAxisY.textContent = formatSigned(y);
+          dom.hidAxisZ.textContent = formatSigned(z);
+          dom.hidAxisRz.textContent = formatSigned(rz);
+          dom.hidAxisBtn.textContent = `0x${toHexByte(btn)}`;
+        }
+
+        function pushAndroidHidReport() {
+          const { throttle, yaw, pitch, roll } = controllerState.output;
+          const buttonsMask = computeHidButtonsMask();
+
+          if (window.AndroidHidBridge && typeof window.AndroidHidBridge.sendGamepadReport === 'function') {
+            try {
+              window.AndroidHidBridge.sendGamepadReport(throttle, yaw, pitch, roll, buttonsMask);
+            } catch (_) {
+              /* köprü erişim hatasında sessiz geç */
+            }
+          }
+
+          updateHidInspectorUI();
+        }
+
+        // Android Kotlin tarafından çağrılan Bluetooth HID durum geri bildirimi
+        window.onAndroidHidStatus = function (status) {
+          if (!status || typeof status !== 'object') return;
+          androidHidStatus = status;
+          dom.btnBtHid.classList.toggle('is-connected', Boolean(status.connected));
+          if (status.connected) {
+            dom.btnBtHidText.textContent = status.deviceName ? `BT · ${status.deviceName}` : 'BT Bağlı';
+          } else {
+            dom.btnBtHidText.textContent = 'BT Bağla';
+          }
+          if (status.message) {
+            showNotice(status.message, !status.connected && !status.registered, 2800);
+          }
+        };
+
+        /**
+         * Simülatöre gönderilmeye hazır JSON paketini işler.
+         * Android WebView içindeyse Bluetooth HID Gamepad raporunu iletir,
+         * WebSocket bağlıysa JSON gönderir ve console.log'a yazar.
+         */
+        function sendData(payload, forceLog = false) {
+          pushAndroidHidReport();
+
+          const jsonPayload = JSON.stringify(payload);
+
+          // WebSocket bağlıysa simülatöre ilet
+          if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(jsonPayload);
+          }
+
+          // Konsolda temiz takip: değer değiştiğinde anında, sabitken saniyede 1 kez yaz
+          if (CONFIG.LOG_TO_CONSOLE) {
+            const now = Date.now();
+            const signature = JSON.stringify({
+              c: payload.channels,
+              s: payload.state,
+              cmd: payload.command,
+            });
+            if (forceLog || signature !== lastLoggedSignature || now - lastLogTime >= CONFIG.IDLE_HEARTBEAT_MS) {
+              console.log('[DRONE TX]', jsonPayload);
+              lastLoggedSignature = signature;
+              lastLogTime = now;
+            }
+          }
+
+          return jsonPayload;
+        }
+
+        // Harici entegrasyon için global köprü (isteğe bağlı konsoldan çağrılabilir)
+        window.DroneController = {
+          connectWebSocket,
+          getPayload: buildTelemetryPayload,
+          sendData,
+          pushAndroidHidReport,
+          config: CONFIG,
+        };
+
+        /* =========================================================================
+           12. BAŞLATMA & EKRAN YENİDEN BOYUTLANDIRMA
+        ========================================================================= */
+        window.addEventListener('resize', () => {
+          leftGimbal.renderKnob();
+          rightGimbal.renderKnob();
+        });
+
+        // Çift dokunma zoom / jestlerini engelle
+        document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        updateSensitivity(dom.slider.value);
+        updateFlightStatusUI();
+        requestAnimationFrame(() => {
+          leftGimbal.renderKnob();
+          rightGimbal.renderKnob();
+        });
+
+        if (CONFIG.WS_AUTO_CONNECT) {
+          connectWebSocket(CONFIG.WS_URL);
+        }
+
+        // 20 Hz düzenli JSON veri akışı
+        setInterval(() => {
+          sendData(buildTelemetryPayload(), false);
+        }, CONFIG.SEND_INTERVAL_MS);
+
+        /* =========================================================================
+           13. PWA KURULUMU, TEK DOSYA İNDİRME VE ÇEVRİMDIŞI DURUM
+        ========================================================================= */
+        const btnInstallPwa = document.getElementById('btn-install-pwa');
+        const btnDownloadHtml = document.getElementById('btn-download-html');
+        const iosInstallNote = document.getElementById('ios-install-note');
+        const offlineBanner = document.getElementById('offline-banner');
+
+        const isStandalone =
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.navigator.standalone === true;
+        const isAndroidWebView = Boolean(window.AndroidHidBridge);
+        const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+        let deferredInstallPrompt = null;
+
+        if (!isStandalone && !isAndroidWebView && isIOS && btnInstallPwa) {
+          btnInstallPwa.hidden = false;
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (!isStandalone && !isAndroidWebView && btnInstallPwa) {
+            btnInstallPwa.hidden = false;
+            dom.btnBtHidText.textContent = 'Uygulama';
+          }
+        });
+
+        window.addEventListener('appinstalled', () => {
+          deferredInstallPrompt = null;
+          if (btnInstallPwa) btnInstallPwa.hidden = true;
+          dom.btnBtHidText.textContent = 'BT HID';
+          showNotice('Uygulama cihaza kuruldu', false, 2200);
+        });
+
+        if (btnInstallPwa) {
+          btnInstallPwa.addEventListener('click', async () => {
+            if (deferredInstallPrompt) {
+              deferredInstallPrompt.prompt();
+              await deferredInstallPrompt.userChoice;
+              deferredInstallPrompt = null;
+              btnInstallPwa.hidden = true;
+            } else if (isIOS && iosInstallNote) {
+              iosInstallNote.classList.toggle('is-visible');
+            }
+          });
+        }
+
+        if (btnDownloadHtml) {
+          btnDownloadHtml.addEventListener('click', () => {
+            const htmlDoc = '<!doctype html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'AeroLink-Drone-Kumanda.html';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          });
+        }
+
+        function syncOfflineBanner() {
+          if (!offlineBanner) return;
+          offlineBanner.classList.toggle('is-visible', !navigator.onLine);
+        }
+        window.addEventListener('online', syncOfflineBanner);
+        window.addEventListener('offline', syncOfflineBanner);
+        syncOfflineBanner();
+
+        requestAnimationFrame(animationLoop);
+      })();
+    </script>
+  <script id="vite-plugin-pwa:register-dev-sw" type="module">
+import registerDevSW from '/@vite-plugin-pwa/pwa-entry-point-loaded';
+registerDevSW();
+</script>
+
+
+</body></html>
